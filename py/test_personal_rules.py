@@ -128,6 +128,55 @@ class PersonalRulesTest(unittest.TestCase):
                     result,
                 )
 
+    def test_missing_known_service_group_falls_back_to_main_proxy(self) -> None:
+        rules, _ = parse_prepend_rules(
+            "DOMAIN-KEYWORD,google,🇬 谷歌服务\n", "custom"
+        )
+        source = "\n".join(
+            (
+                "[custom]",
+                "ruleset=代理,[]GEOSITE,gfw",
+                "ruleset=直连,[]FINAL",
+                "custom_proxy_group=🚀 手动选择`select`.*",
+            )
+        )
+        result = patch_template(
+            source,
+            "owner/repo",
+            "personal",
+            False,
+            prepend_rules=rules,
+            known_groups={"🇬 谷歌服务"},
+        )
+
+        self.assertIn(
+            "ruleset=🚀 手动选择,[]DOMAIN-KEYWORD,google",
+            result,
+        )
+
+    def test_unknown_policy_still_raises(self) -> None:
+        rules, _ = parse_prepend_rules(
+            "DOMAIN-SUFFIX,example.com,typo-policy\n", "custom"
+        )
+        source = "\n".join(
+            (
+                "[custom]",
+                "ruleset=代理,[]GEOSITE,gfw",
+                "ruleset=直连,[]FINAL",
+                "custom_proxy_group=🚀 手动选择`select`.*",
+            )
+        )
+
+        with self.assertRaisesRegex(ValueError, "typo-policy"):
+            patch_template(
+                source,
+                "owner/repo",
+                "personal",
+                False,
+                prepend_rules=rules,
+                known_groups={"🇬 谷歌服务"},
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

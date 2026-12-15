@@ -258,7 +258,11 @@ def proxy_groups(lines: list[str]) -> set[str]:
     return groups
 
 
-def resolve_policy(policy: str, groups: set[str]) -> str:
+def resolve_policy(
+    policy: str,
+    groups: set[str],
+    known_groups: set[str] | None = None,
+) -> str:
     main_proxy = next(
         (name for name in ("🚀 手动选择", "🚀 故障转移") if name in groups),
         None,
@@ -273,7 +277,8 @@ def resolve_policy(policy: str, groups: set[str]) -> str:
         return main_proxy
     if policy in groups:
         return policy
-    if policy in {
+    fallback_groups = known_groups or set()
+    if policy in fallback_groups or policy in {
         "🚀 手动选择",
         "🚀 故障转移",
         "🇭🇰 香港节点",
@@ -293,6 +298,7 @@ def patch_template(
     branch: str,
     include_reject: bool,
     prepend_rules: list[PolicyRule] | None = None,
+    known_groups: set[str] | None = None,
 ) -> str:
     lines = [line.rstrip() for line in content.splitlines()]
     groups = proxy_groups(lines)
@@ -377,7 +383,8 @@ def patch_template(
             if line.startswith("ruleset=")
         )
         rendered = [
-            f"ruleset={resolve_policy(rule.policy, groups)},[]{rule.rendered}"
+            f"ruleset={resolve_policy(rule.policy, groups, known_groups)},[]"
+            f"{rule.rendered}"
             for rule in prepend_rules
         ]
         lines[first_ruleset:first_ruleset] = [
@@ -428,14 +435,25 @@ def expected_outputs(
         for policy, rules in merged.items()
     }
 
-    for template in TEMPLATES:
-        source = git_file(root, upstream_ref, f"cfg/{template}")
+    template_sources = {
+        template: git_file(root, upstream_ref, f"cfg/{template}")
+        for template in TEMPLATES
+    }
+    known_groups = set().union(
+        *(
+            proxy_groups([line.rstrip() for line in source.splitlines()])
+            for source in template_sources.values()
+        )
+    )
+
+    for template, source in template_sources.items():
         outputs[Path("dist/cfg") / template] = patch_template(
             source,
             repository,
             branch,
             include_reject=bool(personal["reject"]),
             prepend_rules=prepend_rules,
+            known_groups=known_groups,
         )
 
     manifest = {
