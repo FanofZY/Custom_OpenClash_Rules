@@ -87,6 +87,9 @@ DOMAIN-SUFFIX,s1s1s1.com,🇯🇵 日本节点
 DOMAIN-SUFFIX,seesaawiki.jp,🇯🇵 日本节点
 DOMAIN-SUFFIX,tokyo-hot.com,🇯🇵 日本节点
 
+# google
+DOMAIN-KEYWORD,google,🇬 谷歌服务
+
 # docker
 DOMAIN-SUFFIX,docker.com,🇺🇸 美国节点
 DOMAIN-SUFFIX,docker.io,🇺🇸 美国节点
