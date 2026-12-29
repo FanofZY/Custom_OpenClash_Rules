@@ -2,11 +2,11 @@
   "repository": "FanofZY/Custom_OpenClash_Rules",
   "branch": "personal",
   "upstream_repository": "Aethersailor/Custom_OpenClash_Rules",
-  "upstream_revision": "b0f8413fd4c6fb9e67f98e3f28d77d24945542f3",
+  "upstream_revision": "faab605ec4ed780a195b1fb7df69a512c6806678",
   "counts": {
     "direct": {
       "personal": 0,
-      "published": 1823
+      "published": 1828
     },
     "proxy": {
       "personal": 0,
