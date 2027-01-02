@@ -1,72 +1,66 @@
-name: CodeQL
-'on':
+name: "CodeQL Advanced"
+
+on:
   push:
-    branches:
-    - '**'
-  pull_request: {}
+    branches: ["main"]
+    # CodeQL 仅分析 Actions 与 Python；配置、规则和 Wiki 变更无需扫描。
+    paths:
+      - ".github/workflows/**"
+      - ".github/scripts/**"
+      - ".github/dependabot.yml"
+      - "py/**"
+      - "requirements*.txt"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/**"
+      - ".github/scripts/**"
+      - ".github/dependabot.yml"
+      - "py/**"
+      - "requirements*.txt"
   schedule:
-  - cron: 17 3 * * *
-  workflow_dispatch: {}
+    # 每日执行一次完整扫描，以尽快获得最新 CodeQL 查询结果。
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
 permissions:
+  actions: read
   contents: read
+  packages: read
+  security-events: write
+
 concurrency:
   group: codeql-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    permissions:
-      contents: read
-      actions: read
-      security-events: write
-    env:
-      # Favor fast JVM startup for the short-lived CodeQL CLI commands.
-      JAVA_TOOL_OPTIONS: -XX:TieredStopAtLevel=1
+    runs-on: ${{ (matrix.language == 'swift' && 'macos-latest') || 'ubuntu-latest' }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
-        - language: actions
-          build-mode: none
-        - language: javascript-typescript
-          build-mode: none
-        - language: python
-          build-mode: none
+          - language: actions
+            build-mode: none
+          - language: python
+            build-mode: none
     steps:
-    - name: Checkout source
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      with:
-        persist-credentials: false
-    - name: Initialize CodeQL
-      uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
-      with:
-        languages: ${{ matrix.language }}
-        build-mode: ${{ matrix.build-mode }}
-        queries: security-and-quality
-        db-location: /dev/shm/codeql-databases
-    - name: Upload CodeQL results
-      id: analyze
-      uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
-      with:
-        category: /language:${{ matrix.language }}
-        # Database upload already gives GitHub time to process the SARIF.
-        wait-for-processing: ${{ github.event_name == 'pull_request' || github.actor == 'dependabot[bot]' }}
-    - name: Confirm CodeQL processing
-      if: github.event_name != 'pull_request' && github.actor != 'dependabot[bot]'
-      env:
-        GH_TOKEN: ${{ github.token }}
-        SARIF_ID: ${{ steps.analyze.outputs.sarif-id }}
-      run: |
-        for delay in 0 1 2 4 8 16 32 48 48; do
-          sleep "$delay"
-          status=$(gh api "repos/$GITHUB_REPOSITORY/code-scanning/sarifs/${SARIF_ID:?}" --jq .processing_status) || continue
-          case "$status" in
-            complete) exit 0 ;;
-            pending) continue ;;
-            *) echo "::error::CodeQL processing status: $status"; exit 1 ;;
-          esac
-        done
-        echo "::error::Could not confirm CodeQL processing for $SARIF_ID"
-        exit 1
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@db488ddef3bf6cb639b32c2e9a7c0a7ea8271d28 # v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-extended,security-and-quality
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@db488ddef3bf6cb639b32c2e9a7c0a7ea8271d28 # v4
+        with:
+          category: "/language:${{ matrix.language }}"
